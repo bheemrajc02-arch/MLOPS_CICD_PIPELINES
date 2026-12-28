@@ -1,0 +1,58 @@
+name: Model Training CICD
+
+permissions:
+  id-token: write
+  contents: write
+
+on:
+  push:
+    branches: [main]
+
+jobs:
+  train:
+    runs-on: ubuntu-latest
+    defaults:
+      run:
+        working-directory: CICD/code-2
+
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@v4
+
+      - name: Set up Python
+        uses: actions/setup-python@v5
+        with:
+          python-version: '3.11'
+          cache: 'pip'
+          cache-dependency-path: CICD/code-2/requirements.txt
+
+      - name: Install dependencies
+        run: |
+          python -m pip install --upgrade pip
+          pip install -r requirements.txt
+
+      - name: Train model
+        env:
+          REPO_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+        run: |
+          python train_model.py
+
+          {
+            echo "# RF and LR Model Score"
+            echo ""
+            cat scores.txt
+            echo ""
+            echo "## Confusion Matrix & Feature Importance"
+            echo '![ConfusionMatrix](./ConfusionMatrix.png)'
+            echo '![FeatureImportance](./FeatureImportance.png)'
+          } > combined_report.md
+
+      - name: Upload training artifacts
+        uses: actions/upload-artifact@v4
+        with:
+          name: model-outputs
+          path: |
+            CICD/code-2/scores.txt
+            CICD/code-2/ConfusionMatrix.png
+            CICD/code-2/FeatureImportance.png
+            CICD/code-2/combined_report.md
