@@ -54,20 +54,22 @@ dataset = dataset.rename(
 if "target" not in dataset.columns:
     raise KeyError(f"Could not find 'target' column. Available columns: {list(dataset.columns)}")
 
-# Convert string species labels to integers if target is text (handles 'Iris-setosa', 'setosa', etc.)
-if dataset["target"].dtype == object or str(dataset["target"].dtype).startswith("string"):
-    cleaned_target = (
-        dataset["target"]
-        .astype(str)
+# Convert target labels to integers (handles 'Iris-setosa', 'setosa', StringDtype, etc.)
+target_series = dataset["target"]
+if not pd.api.types.is_integer_dtype(target_series):
+    cleaned = (
+        target_series.astype(str)
         .str.strip()
         .str.lower()
         .str.replace(r"^iris[-_\s]*", "", regex=True)
     )
     species_map = {"setosa": 0, "versicolor": 1, "virginica": 2}
-    if set(cleaned_target.dropna().unique()).issubset(set(species_map.keys())):
-        dataset["target"] = cleaned_target.map(species_map)
+    mapped = cleaned.map(species_map)
+    if mapped.isna().any():
+        codes, _ = pd.factorize(cleaned)
+        dataset["target"] = codes
     else:
-        dataset["target"] = pd.factorize(cleaned_target)[0]
+        dataset["target"] = mapped.astype(int)
 
 required_cols = ["sepal_length", "sepal_width", "petal_length", "petal_width", "target"]
 missing = [c for c in required_cols if c not in dataset.columns]
